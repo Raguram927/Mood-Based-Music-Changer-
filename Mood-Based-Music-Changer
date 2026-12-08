@@ -1,0 +1,188 @@
+import os
+import random
+import tkinter as tk
+from tkinter import messagebox
+import pygame
+
+SONGS_DIR = "songs"
+SUPPORTED_FORMATS = (".mp3", ".wav", ".ogg")
+
+
+class MoodMusicApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("Mood-Based Music Changer - Raguram SK")
+        self.root.geometry("420x340")
+        self.root.resizable(False, False)
+        self.root.configure(bg="#18181b")
+
+        pygame.mixer.init()
+        self.is_paused = False
+
+        self._build_ui()
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _build_ui(self):
+        title_label = tk.Label(
+            self.root,
+            text="Mood-Based Music Changer",
+            font=("Arial", 16, "bold"),
+            bg="#18181b",
+            fg="#f4f4f5",
+        )
+        title_label.pack(pady=(20, 4))
+
+        subtitle_label = tk.Label(
+            self.root,
+            text="Select your mood to play a matching track",
+            font=("Arial", 10),
+            bg="#18181b",
+            fg="#a1a1aa",
+        )
+        subtitle_label.pack(pady=(0, 18))
+
+        # Mood buttons frame
+        mood_frame = tk.Frame(self.root, bg="#18181b")
+        mood_frame.pack(pady=5)
+
+        moods = [
+            ("Happy", "happy", "#16a34a"),
+            ("Sad", "sad", "#2563eb"),
+            ("Relax", "relax", "#9333ea"),
+        ]
+
+        for label_text, mood_key, btn_color in moods:
+            btn = tk.Button(
+                mood_frame,
+                text=label_text,
+                font=("Arial", 11, "bold"),
+                width=10,
+                bg=btn_color,
+                fg="white",
+                activebackground=btn_color,
+                activeforeground="white",
+                relief="flat",
+                cursor="hand2",
+                command=lambda m=mood_key: self.play_mood(m),
+            )
+            btn.pack(side="left", padx=6)
+
+        # Status & now playing display
+        self.status_var = tk.StringVar(value="Status: Ready")
+        status_label = tk.Label(
+            self.root,
+            textvariable=self.status_var,
+            font=("Arial", 10, "bold"),
+            bg="#18181b",
+            fg="#38bdf8",
+        )
+        status_label.pack(pady=(24, 4))
+
+        self.track_var = tk.StringVar(value="Now Playing: None")
+        track_label = tk.Label(
+            self.root,
+            textvariable=self.track_var,
+            font=("Arial", 10),
+            bg="#18181b",
+            fg="#e4e4e7",
+            wraplength=370,
+            justify="center",
+        )
+        track_label.pack(pady=(0, 18))
+
+        # Playback controls frame
+        controls_frame = tk.Frame(self.root, bg="#18181b")
+        controls_frame.pack(pady=5)
+
+        pause_btn = tk.Button(
+            controls_frame,
+            text="Pause / Resume",
+            font=("Arial", 10, "bold"),
+            width=14,
+            bg="#3f3f46",
+            fg="white",
+            activebackground="#52525b",
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+            command=self.toggle_pause,
+        )
+        pause_btn.pack(side="left", padx=6)
+
+        stop_btn = tk.Button(
+            controls_frame,
+            text="Stop",
+            font=("Arial", 10, "bold"),
+            width=10,
+            bg="#dc2626",
+            fg="white",
+            activebackground="#ef4444",
+            activeforeground="white",
+            relief="flat",
+            cursor="hand2",
+            command=self.stop_music,
+        )
+        stop_btn.pack(side="left", padx=6)
+
+    def play_mood(self, mood: str):
+        folder_path = os.path.join(SONGS_DIR, mood)
+
+        if not os.path.isdir(folder_path):
+            messagebox.showwarning(
+                "Folder Missing",
+                f"Create the folder '{folder_path}' and add .mp3 or .wav files.",
+            )
+            return
+
+        songs = [
+            f for f in os.listdir(folder_path)
+            if f.lower().endswith(SUPPORTED_FORMATS)
+        ]
+
+        if not songs:
+            messagebox.showinfo(
+                "No Songs Found",
+                f"No audio files found inside '{folder_path}'.",
+            )
+            return
+
+        chosen_song = random.choice(songs)
+        full_path = os.path.join(folder_path, chosen_song)
+
+        pygame.mixer.music.stop()
+        pygame.mixer.music.load(full_path)
+        pygame.mixer.music.play()
+        self.is_paused = False
+
+        self.status_var.set(f"Mood: {mood.capitalize()}")
+        self.track_var.set(f"Now Playing: {chosen_song}")
+
+    def toggle_pause(self):
+        if not pygame.mixer.music.get_busy() and not self.is_paused:
+            return
+
+        if not self.is_paused:
+            pygame.mixer.music.pause()
+            self.is_paused = True
+            self.status_var.set("Status: Paused")
+        else:
+            pygame.mixer.music.unpause()
+            self.is_paused = False
+            self.status_var.set("Status: Resumed")
+
+    def stop_music(self):
+        pygame.mixer.music.stop()
+        self.is_paused = False
+        self.status_var.set("Status: Stopped")
+        self.track_var.set("Now Playing: None")
+
+    def _on_close(self):
+        pygame.mixer.music.stop()
+        pygame.mixer.quit()
+        self.root.destroy()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = MoodMusicApp(root)
+    root.mainloop()
